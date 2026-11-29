@@ -46,6 +46,7 @@ class DownloadFolderController extends DownloadFile
      * @var null|Folder
      */
     protected $folder = null;
+
     protected $filesToCollate = [];
 
     protected $hashableStringArray = [];
@@ -128,9 +129,10 @@ class DownloadFolderController extends DownloadFile
                 }
                 $zip->close();
                 $file = CreateProtectedDownloadAsset::register_download_asset_from_local_path($zipFilePath, $this->getFileName());
-                if($file && $file->exists()) {
+                if ($file instanceof File && $file->exists()) {
                     return file_get_contents(FilePathCalculator::get_path($file));
-                } elseif(file_exists($zipFilePath)) {
+                }
+                if (file_exists($zipFilePath)) {
                     return file_get_contents($zipFilePath);
                 }
             } else {
