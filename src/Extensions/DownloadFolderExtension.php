@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Sunnysideup\DownloadFolder\Extensions;
 
 use SilverStripe\Core\Extension;

@@ -6,7 +6,6 @@ use SilverStripe\Assets\Folder;
 use SilverStripe\Assets\File;
 use SilverStripe\Core\Extension;
 use SilverStripe\Forms\CheckboxField;
-use SilverStripe\Forms\FieldList;
 
 /**
  * Class \Sunnysideup\DownloadFolder\Extensions\DownloadFolderFileFormFactoryExtension
