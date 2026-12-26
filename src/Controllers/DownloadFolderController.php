@@ -3,6 +3,7 @@
 namespace Sunnysideup\DownloadFolder\Controllers;
 
 use SilverStripe\Assets\File;
+use SilverStripe\Assets\FileNameFilter;
 use SilverStripe\Assets\Folder;
 use SilverStripe\Control\Controller;
 use SilverStripe\Control\Director;
@@ -103,7 +104,7 @@ class DownloadFolderController extends DownloadFile
                     if(! $file->Hash) {
                         user_error('No hash for file!'.$path);
                     }
-                    $this->hashableStringArray[$path] = $file->Hash.'_'.filesize($path).'_'.filemtime($path);
+                    $this->hashableStringArray[$path] = implode('_', [$file->ID, $file->Name, $file->Hash, filesize($path), filemtime($path)]);
                     $this->filesToCollate[$path] = $file;
                 } else {
                     user_error('Could not find file with ID '.$file->ID);
@@ -119,26 +120,45 @@ class DownloadFolderController extends DownloadFile
 
     protected function getCallbackToCreateDownloadFile(): callable
     {
-        return function () {
-            $zipFilePath = tempnam(sys_get_temp_dir(), 'folder') . '.zip';
+        return function (): string {
+            $tmpPath = tempnam(sys_get_temp_dir(), 'folder');
+            $zipFilePath = $tmpPath . '.zip';
             $zip = new ZipArchive();
             $openZip = $zip->open($zipFilePath, ZipArchive::CREATE);
-            if ($openZip === true) {
-                foreach($this->filesToCollate as $path => $file) {
-                    $zip->addFile($path, $file->Name);
-                }
-                $zip->close();
-                $file = CreateProtectedDownloadAsset::register_download_asset_from_local_path($zipFilePath, $this->getFileName());
-                if ($file instanceof File && $file->exists()) {
-                    return file_get_contents(FilePathCalculator::get_path($file));
-                }
-                if (file_exists($zipFilePath)) {
-                    return file_get_contents($zipFilePath);
-                }
-            } else {
-                return user_error('could not create zip file!');
+            unlink($tmpPath);
+            if ($openZip !== true) {
+                user_error('could not create zip file!');
+
+                return '';
             }
+
+            foreach ($this->filesToCollate as $path => $file) {
+                $zip->addFile($path, $file->Name);
+            }
+
+            $zip->close();
+            // this also deletes the temporary zip
+            $file = CreateProtectedDownloadAsset::register_download_asset_from_local_path($zipFilePath, $this->getFileName());
+
+            return (string) file_get_contents(FilePathCalculator::get_path($file));
         };
+    }
+
+    /**
+     * The saved zip is shared by everyone who passes the folder check in init().
+     * This is OK because its name is a hash of the files the current user can view.
+     */
+    protected function getCheckCanViewOfCachedFile(): bool
+    {
+        return false;
+    }
+
+    /**
+     * One cache record per folder, whatever the end of the link says.
+     */
+    protected function getFileUrl(): string
+    {
+        return Controller::join_links($this->config()->get('url_segment'), 'download', $this->folder->ID);
     }
 
     protected function getMaxAgeInMinutes(): ?int
@@ -158,7 +178,7 @@ class DownloadFolderController extends DownloadFile
 
     protected function getFileName(): string
     {
-        return urlencode((string) $this->folder->Name). '_'.$this->calculateHashFromFiles().'.zip';
+        return FileNameFilter::create()->filter($this->folder->Name . '_' . $this->calculateHashFromFiles() . '.zip');
     }
 
     protected function getTitle(): string

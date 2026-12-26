@@ -30,6 +30,8 @@ size and creation time for each of the files, bypassing any resized images. This
 If the hash is the same as the last time the folder was downloaded, the old zip file is returned.
 Otherwise a new zip file is created and returned.
 
+The zip is saved in a protected assets folder and is shared by everyone who can view the folder and the same files.
+
 ### Download Link for a folder.
 
 To get the download link for a folder, you can use this method: `AllowFullFolderDownloadLink`.
